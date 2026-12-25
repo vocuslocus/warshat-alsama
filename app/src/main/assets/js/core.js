@@ -86,8 +86,9 @@ function walkin(){const a=S.shelf.filter(s=>stock(s.id)>0);if(!a.length)return;c
 
 // ---------- طلبيات وعروض ----------
 function refVal(){const a=known().filter(r=>r.lv>=S.lv-6);return a.reduce((s,r)=>s+value(r.id),0)/Math.max(1,a.length);}
+const CLIENTS=['صالة الياسمين','مدرسة الحي','نادي الفرات','مطعم السطح','مخيّم الصيف','لجنة العيد','فندق القلعة','ملاهي المدينة'];
 function newOrders(){while(S.orders.length<3+(up('roof')>2?1:0)){const pool=known().filter(r=>r.lv>=S.lv-7&&!S.orders.some(o=>o.id===r.id));if(!pool.length)break;const r=pick(pool),n=irnd(4,7+Math.floor(S.lv*.8)),mq=S.lv<4?0:irnd(0,S.lv>14?2:1);
-  S.orders.push({id:r.id,n,mq,due:S.day+irnd(1,3),pay:Math.round(value(r.id)*n*(1.2+mq*.25)/5)*5,who:pick(['صالة الياسمين','مدرسة الحي','نادي الفرات','مطعم السطح','مخيّم الصيف','لجنة العيد','فندق القلعة','ملاهي المدينة'])});}}
+  S.orders.push({id:r.id,n,mq,due:S.day+irnd(1,3),pay:Math.round(value(r.id)*n*(1.2+mq*.25)/5)*5,who:pick(CLIENTS)});}}
 const orderHave=o=>(S.inv[o.id]||[0,0,0,0]).reduce((s,n,q)=>s+(q>=o.mq?n:0),0);
 function deliver(o){if(orderHave(o)<o.n)return false;let n=o.n;const a=S.inv[o.id];for(let q=o.mq;q<4&&n;q++){const k=Math.min(n,a[q]);a[q]-=k;n-=k;}earn(o.pay);S.stats.orders++;S.stats.sold+=o.n;S.today.sold+=o.n;rep(8);gainXP(10+o.pay*.24);S.orders=S.orders.filter(x=>x!==o);return true;}
 function newGigs(){S.gigs=S.gigs.filter(g=>g.due>=S.day);const vs=VENUES.map((v,i)=>i).filter(i=>VENUES[i].lv<=S.lv);if(!vs.length)return;
@@ -131,3 +132,42 @@ function labSave(d,name,r){const id='x'+S.nc++;S.custom[id]={id,name,d,custom:1,
 const code=d=>{const T=Object.keys(TYPES),P=Object.keys(PATS),C=Object.keys(COLORS),F=Object.keys(FX),h=n=>n.toString(36);return'W1-'+h(T.indexOf(d.t))+h(P.indexOf(d.p))+d.w+(d.cd||3)+(d.fd||0)+(d.glue||1)+'-'+d.c.map(c=>h(C.indexOf(c))).join('')+'-'+d.f.map(c=>h(F.indexOf(c))).join('');};
 function decode(s){const m=/^W1-([0-9a-z])([0-9a-z])([1-5])([1-5])([0-5])([1-5])-([0-9a-d]{1,3})-([0-9a-f]{0,4})$/.exec(s.trim().toLowerCase().replace('w1','W1'));if(!m)return null;const i=c=>parseInt(c,36),T=Object.keys(TYPES)[i(m[1])],P=Object.keys(PATS)[i(m[2])];if(!T||!TYPES[T].pats.includes(P))return null;
   const u=a=>[...new Set(a)];return{t:T,p:P,w:+m[3],cd:+m[4],fd:+m[5]||3,glue:+m[6],c:u([...m[7]].map(c=>Object.keys(COLORS)[i(c)])),f:u([...m[8]].map(c=>Object.keys(FX)[i(c)]))};}
+
+// ---------- كود الحفظ ----------
+// الكود بيجي من برّا، فمنبني الحفظ من جديد حقل حقل وما منقبل إلا قيم بتعرفها اللعبة
+function cleanSave(o){
+  if(!o||typeof o!=='object'||!Number.isFinite(o.lv)||!Number.isFinite(o.day))return null;
+  const f=fresh(),nm=(v,a,b,d=a)=>Number.isFinite(v)?clamp(v,a,b):d,it=(v,a,b,d)=>Math.floor(nm(v,a,b,d)),ob=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{},ar=v=>Array.isArray(v)?v.filter(x=>x&&typeof x==='object').slice(0,60):[],own=(t,k)=>typeof k==='string'&&Object.prototype.hasOwnProperty.call(t,k),B=1e12;
+  const list=(v,t,n)=>[...new Set((Array.isArray(v)?v:[]).filter(k=>own(t,k)))].slice(0,n);
+  for(const[k,a,b]of[['coins',0,B],['ideas',0,1e6],['rep',0,1e9],['xp',0,B],['t',0,DAY-1]])f[k]=nm(o[k],a,b);
+  f.lv=it(o.lv,1,40);f.day=it(o.day,1,1e6);f.miss=it(o.miss,0,MISS.length);f.fest=it(o.fest,0,1e6);
+  const kn=ob(o.known);for(const r of RECIPES)if(kn[r.id]||!r.secret&&r.lv<=f.lv)f.known[r.id]=1;
+  let mx=0;for(const[id,r]of Object.entries(ob(o.custom)).slice(0,500)){if(!/^x\d{1,6}$/.test(id)||!r||typeof r!=='object')continue;const d=ob(r.d);if(!own(TYPES,d.t)||!TYPES[d.t].pats.includes(d.p))continue;const c=list(d.c,COLORS,3);if(!c.length)continue;
+    f.custom[id]={id,name:String(r.name||'').slice(0,22)||'اختراع',d:{t:d.t,p:d.p,c,f:list(d.f,FX,4),w:it(d.w,1,5),cd:it(d.cd,1,5,3),fd:it(d.fd,1,5,3),glue:it(d.glue,1,5,2)},custom:1,score:nm(r.score,0,100),stab:nm(r.stab,0,100),beauty:nm(r.beauty,0,100),wow:nm(r.wow,0,100),perfect:!!r.perfect};mx=Math.max(mx,+id.slice(1));}
+  f.nc=Math.max(mx+1,it(o.nc,1,1e6));
+  const ok=id=>own(RMAP,id)||own(f.custom,id);
+  for(const[k,v]of Object.entries(ob(o.mats)))if(own(MATS,k))f.mats[k]=it(v,0,1e6);
+  for(const[k,v]of Object.entries(ob(o.inv)))if(ok(k)&&Array.isArray(v))f.inv[k]=[0,1,2,3].map(i=>it(v[i],0,1e6));
+  for(const[k,v]of Object.entries(ob(o.made)))if(ok(k))f.made[k]=it(v,0,1e9);
+  for(const[k,v]of Object.entries(ob(o.best)))if(ok(k))f.best[k]=it(v,0,3);
+  for(const[k,v]of Object.entries(ob(o.up)))if(own(UPS,k))f.up[k]=it(v,0,UPS[k].max);
+  for(const s of STAFF){const w=ob(o.staff)[s.id];if(w&&typeof w==='object')f.staff[s.id]={rec:ok(w.rec)?w.rec:null,p:nm(w.p,0,s.sec),on:w.on&&ok(w.rec)?1:0,off:!!w.off};}
+  for(const k of Object.keys(ob(o.res)))if(own(PATS,k)||own(FX,k))f.res[k]=1;
+  for(const k of Object.keys(ob(o.tested)).slice(0,5000))if(/^[a-z.|]{3,80}$/.test(k))f.tested[k]=1;
+  for(const k of Object.keys(ob(o.ach)))if(own(ACH,k)&&/^\d+$/.test(k))f.ach[k]=1;
+  f.shelf=ar(o.shelf).filter((s,i,a)=>ok(s.id)&&a.findIndex(x=>x.id===s.id)===i).map(s=>({id:s.id,m:nm(s.m,.7,2,1)})).slice(0,3+(f.up.shelf||0));
+  f.orders=ar(o.orders).filter(r=>own(RMAP,r.id)&&CLIENTS.includes(r.who)).map(r=>({id:r.id,n:it(r.n,1,100),mq:it(r.mq,0,3),due:it(r.due,1,1e6),pay:it(r.pay,0,1e8),who:r.who}));
+  f.gigs=ar(o.gigs).filter(g=>VENUES[g.v]&&Array.isArray(g.cols)&&list(g.cols,COLORS,2).length===2).map(g=>({v:it(g.v,0,VENUES.length-1),b:it(g.b,4,40),cols:list(g.cols,COLORS,2),due:it(g.due,1,1e6),pay:it(g.pay,0,1e8)}));
+  f.comm=ar(o.comm).filter(c=>/^[a-z0-9]{1,12}$/.test(c.k)&&PEOPLE.includes(c.who)&&OCC.includes(c.occ)&&ok(c.ref)).slice(0,COMM).map(c=>{const w={},q=ob(c.w);if(ok(q.id))w.id=q.id;for(const[k,t]of[['t',TYPES],['p',PATS],['c',COLORS],['f',FX]])if(own(t,q[k]))w[k]=q[k];return{k:c.k,who:c.who,occ:c.occ,w,n:it(c.n,1,10),ref:c.ref,h:it(c.h,0,2),pay:it(c.pay,0,1e8),due:it(c.due,1,1e6)};}).filter(c=>Object.keys(c.w).length);
+  const tr=ob(o.trend);f.trend={c:own(COLORS,tr.c)?tr.c:'red',f:own(FX,tr.f)?tr.f:null};f.ev=EVENTS.some(e=>e.id===o.ev)?o.ev:'none';
+  for(const k in f.stats)f.stats[k]=it(ob(o.stats)[k],0,B);for(const k in f.today)f.today[k]=nm(ob(o.today)[k],0,B);
+  return f;}
+const b64=u=>{let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');};
+const unb64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+async function pipe(u,z){const r=new Blob([u]).stream().pipeThrough(z).getReader(),o=[];let n=0;for(;;){const{done,value}=await r.read();if(done)break;n+=value.length;if(n>4e6)throw Error('big');o.push(value);}const a=new Uint8Array(n);let i=0;for(const c of o){a.set(c,i);i+=c.length;}return a;}
+// WSZ مضغوط، WSP بلا ضغط (متصفحات قديمة). بعدها بصمة لنكشف الكود الناقص
+async function saveCode(){const{set,cust,log,seen,last,...o}=S;const u=new TextEncoder().encode(JSON.stringify(o));let t='WSP',b;if(window.CompressionStream)try{b=b64(await pipe(u,new CompressionStream('deflate')));t='WSZ';}catch(e){}b=b||b64(u);return`${t}-${hash(b).toString(36)}-${b}`;}
+async function readCode(s){const m=/^(WSZ|WSP)-([0-9a-z]+)-([\w-]+)$/.exec(String(s||'').replace(/\s+/g,''));if(!m)return{err:'هاد مو كود حفظ.'};if(m[3].length>2e6||hash(m[3]).toString(36)!==m[2])return{err:'الكود ناقص أو متغيّر. انسخه كامل وجرّب مرة تانية.'};
+  if(m[1]==='WSZ'&&!window.DecompressionStream)return{err:'المتصفح هون قديم. حدّثه وجرّب مرة تانية.'};
+  try{let u=unb64(m[3]);if(m[1]==='WSZ')u=await pipe(u,new DecompressionStream('deflate'));const o=cleanSave(JSON.parse(new TextDecoder().decode(u)));return o?{o}:{err:'الكود مو مظبوط.'};}catch(e){return{err:'الكود مو مظبوط.'};}}
+function applySave(o){o.set=S.set;S=o;save();}

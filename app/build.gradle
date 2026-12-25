@@ -6,7 +6,7 @@ android {
   namespace 'com.warsha.fireworks'
   compileSdk 35
   buildToolsVersion '35.0.0'
-  defaultConfig { applicationId 'com.warsha.fireworks'; minSdk 24; targetSdk 35; versionCode 3; versionName '1.2' }
+  defaultConfig { applicationId 'com.warsha.fireworks'; minSdk 24; targetSdk 35; versionCode 4; versionName '1.3' }
   signingConfigs { release { if (kf.exists()) { storeFile rootProject.file(ks.storeFile); storePassword ks.password; keyAlias ks.alias; keyPassword ks.password } } }
   buildTypes { release { minifyEnabled false; if (kf.exists()) signingConfig signingConfigs.release } }
   compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
